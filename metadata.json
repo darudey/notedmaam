@@ -1,0 +1,6 @@
+{
+  "name": "Writing Pad Prototype",
+  "description": "Standalone mobile-first continuous handwriting pad prototype built with HTML Canvas 2D and Pointer Events for low-latency writing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
