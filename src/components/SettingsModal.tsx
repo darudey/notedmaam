@@ -215,8 +215,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 >
                   {(
                     [
-                      { id: 'auto', label: 'Auto (Smart)' },
                       { id: 'stylus-only', label: 'Stylus Only' },
+                      { id: 'auto', label: 'Auto (Smart)' },
                       { id: 'off', label: 'Off' },
                     ] as Array<{ id: PalmRejectionMode; label: string }>
                   ).map((opt) => {

@@ -82,6 +82,9 @@ test('Timer Pen supports laser and color-pen styles with expanded vibrant color 
 });
 
 test('Smart Palm Rejection handles Auto, Stylus-Only, and Off modes accurately', () => {
+  // Default palm rejection mode must be Stylus Only
+  assert.equal(DEFAULT_USER_PREFERENCES.palmRejectionMode, 'stylus-only');
+
   // Stylus always allowed
   assert.equal(
     evaluatePalmRejection({

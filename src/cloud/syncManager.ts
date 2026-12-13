@@ -93,6 +93,7 @@ export interface CloudSyncSnapshot {
   pendingCount: number;
   activeOperation: string | null;
   error: string | null;
+  errorAction: { label: string; url: string } | null;
   conflicts: SyncConflictItem[];
   foldersReady: boolean;
   localCacheStats: {
@@ -131,6 +132,7 @@ class CloudSyncManager {
   >();
 
   private authUnsub: (() => void) | null = null;
+  private authMod: typeof import('./googleAuth') | null = null;
   private authModulePromise: Promise<typeof import('./googleAuth')> | null = null;
   private folders: DriveFolderStructure | null = null;
   private syncInFlight: Promise<void> | null = null;
@@ -148,6 +150,7 @@ class CloudSyncManager {
     pendingCount: 0,
     activeOperation: null,
     error: null,
+    errorAction: null,
     conflicts: [],
     foldersReady: false,
     localCacheStats: { pdfCount: 0, annotationCount: 0, totalBytes: 0 },
@@ -205,10 +208,22 @@ class CloudSyncManager {
   }
 
   private async loadAuthModule() {
+    if (this.authMod) return this.authMod;
     if (!this.authModulePromise) {
-      this.authModulePromise = import('./googleAuth');
+      this.authModulePromise = import('./googleAuth').then((mod) => {
+        this.authMod = mod;
+        return mod;
+      });
     }
     return this.authModulePromise;
+  }
+
+  /**
+   * Eagerly preload Firebase Auth so tapping "Sign in with Google" invokes
+   * signInWithPopup synchronously inside the user gesture (critical on iPad Safari).
+   */
+  preloadAuth(): void {
+    void this.attachAuthListener();
   }
 
   async initialize(): Promise<void> {
@@ -250,6 +265,7 @@ class CloudSyncManager {
             connectionStatus: 'connected',
             user: profile,
             error: null,
+            errorAction: null,
           });
           void this.syncNow();
         },
@@ -304,31 +320,37 @@ class CloudSyncManager {
    * Connect or reconnect user's Google account with minimal `drive.file` scope.
    */
   async connectGoogleDrive(forceAccountPicker = false): Promise<boolean> {
-    this.emit({ connectionStatus: 'connecting', error: null });
+    this.emit({ connectionStatus: 'connecting', error: null, errorAction: null });
     try {
-      const authMod = await this.loadAuthModule();
-      await this.attachAuthListener();
-      const { profile } = await authMod.googleSignIn({ forceAccountPicker });
+      // If auth module is already preloaded, start signInWithPopup immediately in the
+      // same user-click turn so Safari / iPadOS never drops the popup gesture token.
+      const authMod = this.authMod ?? (await this.loadAuthModule());
+      const signInPromise = authMod.googleSignIn({ forceAccountPicker });
+      void this.attachAuthListener();
+      const { profile } = await signInPromise;
       this.emit({
         connectionStatus: 'connected',
         user: profile,
         error: null,
+        errorAction: null,
       });
       await this.syncNow();
       return true;
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message.includes('popup-closed-by-user')
-            ? 'Google sign-in was cancelled before completion.'
-            : err.message.includes('popup-blocked')
-              ? 'Pop-up was blocked by your browser. Please allow pop-ups for this site and tap Sign in again.'
-              : err.message
-          : 'Could not connect to Google Drive.';
+      const authMod = this.authMod;
+      const formatted = authMod
+        ? authMod.formatGoogleAuthError(err)
+        : {
+            message: err instanceof Error ? err.message : 'Could not connect to Google Drive.',
+          };
       const currentProfile = this.snapshot.user;
       this.emit({
         connectionStatus: currentProfile ? 'token-expired' : 'disconnected',
-        error: msg,
+        error: formatted.message,
+        errorAction:
+          formatted.actionLabel && formatted.actionUrl
+            ? { label: formatted.actionLabel, url: formatted.actionUrl }
+            : null,
       });
       return false;
     }
@@ -358,6 +380,7 @@ class CloudSyncManager {
       syncStatus: this.snapshot.isOnline ? 'idle' : 'offline',
       activeOperation: null,
       error: null,
+      errorAction: null,
       conflicts: [],
       foldersReady: false,
     });
@@ -378,6 +401,7 @@ class CloudSyncManager {
         syncStatus: 'error',
         activeOperation: null,
         error: 'Google Drive session expired. Tap Reconnect to resume cloud sync.',
+        errorAction: null,
       });
       return false;
     }
@@ -386,6 +410,7 @@ class CloudSyncManager {
       syncStatus: this.snapshot.isOnline ? 'error' : 'offline',
       activeOperation: null,
       error: msg,
+      errorAction: null,
     });
     return err instanceof DriveApiError ? err.isRetryable : true;
   }

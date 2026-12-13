@@ -22,7 +22,7 @@ export interface UserPreferences {
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   profileName: 'Study Desk',
   profileAvatarColor: '#2563EB',
-  palmRejectionMode: 'auto',
+  palmRejectionMode: 'stylus-only',
   palmSensitivity: 'medium',
   handedness: 'right',
   scrollDirection: 'vertical',

@@ -1,1 +1,3 @@
-/*    /index.html   200
+/__/auth/*             https://attentiontube.firebaseapp.com/__/auth/:splat          200!
+/__/firebase/init.json  https://attentiontube.firebaseapp.com/__/firebase/init.json  200!
+/*                      /index.html                                                   200

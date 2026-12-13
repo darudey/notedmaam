@@ -6,6 +6,20 @@
   NODE_VERSION = "22"
   NPM_FLAGS = "--no-audit --no-fund"
 
+# Firebase Auth reverse proxy for https://notedmaam.netlify.app/
+# Supports optional same-origin authDomain if VITE_FIREBASE_AUTH_DOMAIN=notedmaam.netlify.app is configured
+[[redirects]]
+  from = "/__/auth/*"
+  to = "https://attentiontube.firebaseapp.com/__/auth/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/__/firebase/init.json"
+  to = "https://attentiontube.firebaseapp.com/__/firebase/init.json"
+  status = 200
+  force = true
+
 # SPA client-side routing fallback
 [[redirects]]
   from = "/*"
